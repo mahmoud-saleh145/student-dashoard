@@ -24,6 +24,7 @@ import {
 } from '@/features/courses/hooks';
 import { useTeacherCapabilities } from '@/features/settings/hooks';
 import { LessonVideoPanel } from '@/features/videos/lesson-video-panel';
+import { CourseRedgeProcessing } from '@/features/videos/course-redge-processing';
 import { fieldErrors } from '@/lib/errors';
 import { formatDuration } from '@/lib/format';
 import { useSession } from '@/lib/session-context';
@@ -249,6 +250,8 @@ export function CourseContentTab({ courseId }: { courseId: string }) {
           Add section
         </Button>
       </div>
+
+      {isAdmin && <CourseRedgeProcessing key={courseId} courseId={courseId} sections={rows} />}
 
       {rows.length === 0 ? (
         <Card>
