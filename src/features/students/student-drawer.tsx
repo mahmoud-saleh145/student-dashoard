@@ -84,9 +84,11 @@ export function StudentDrawer({
         await setStatus.mutateAsync({ id: studentId, status: 'ACTIVE' });
         toast.success('Student unblocked');
       } else {
+        // The backend records this as DEVICE_REVOKE and writes the reason into
+        // the audit note: it must not read like a device-change approval.
         await resetBinding.mutateAsync({
           userId: studentId,
-          reason: 'Device change approved from the dashboard',
+          reason: 'Device binding cleared from the dashboard',
         });
         toast.success('Device binding cleared', 'The next device they sign in from is bound.');
         await sessions.refetch();

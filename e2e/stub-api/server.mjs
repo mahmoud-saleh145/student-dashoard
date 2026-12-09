@@ -89,7 +89,7 @@ const byId = (id) => Object.values(USERS).find((user) => user.id === id) ?? null
  * string — "the dashboard sent coursePartId" is the claim that matters, and
  * reading it back off the screen would not prove it.
  */
-const lastRequest = { generateCodes: null, libraryPart: null, materialPatch: null };
+const lastRequest = { generateCodes: null, libraryPart: null, materialPatch: null, resetBinding: null };
 
 const control = {
   /** Makes the storage PUT fail, for the upload-failure path. */
@@ -1278,6 +1278,9 @@ const server = createServer(async (req, res) => {
     if (path === '/__test__/last-library-part') {
       return ok(res, lastRequest.libraryPart ?? {});
     }
+    if (path === '/__test__/last-reset-binding') {
+      return ok(res, lastRequest.resetBinding ?? {});
+    }
     if (path === '/__test__/fail-upload') {
       control.failUpload = true;
       return ok(res, { armed: true });
@@ -1378,6 +1381,7 @@ const server = createServer(async (req, res) => {
       control.nextAttachmentId = 1;
       lastRequest.generateCodes = null;
       lastRequest.libraryPart = null;
+      lastRequest.resetBinding = null;
       control.expireAccessTokenOnce = false;
       control.sessionRevoked = false;
       control.rejectRefresh = false;
@@ -2530,6 +2534,14 @@ const server = createServer(async (req, res) => {
   }
 
   // --- device change requests ---------------------------------------------
+  // "Clear device binding" in the student drawer. The body's reason becomes the
+  // audit note, so the suite reads back exactly what the dashboard sent.
+  const resetBinding = /^\/admin\/devices\/users\/([^/]+)\/reset-binding$/.exec(path);
+  if (resetBinding && method === 'POST') {
+    const body = await readBody(req);
+    lastRequest.resetBinding = { userId: resetBinding[1], body };
+    return ok(res, { ok: true, revoked: 1, cancelledRequests: 0 });
+  }
   if (path === '/admin/devices/change-requests' && method === 'GET') {
     return page(res, control.deviceRequests.filter((r) => r.status === 'PENDING'));
   }
