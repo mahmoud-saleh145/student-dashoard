@@ -20,24 +20,33 @@ const labels: Record<string, string> = {
   SCHEDULING_UNAVAILABLE: 'Queue unavailable',
 };
 
-type WebStatus = { videoId: string; status: string; updatedAt?: string | null };
+type CourseRedgeVideo = { videoId: string; status: string; updatedAt?: string | null };
 
-export function CourseRedgeProcessing({ courseId, sections }: { courseId: string; sections: SectionRow[] }) {
+export function useCourseRedgeStatuses(courseId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['course-redge-processing', courseId],
+    enabled,
+    queryFn: () => api.get<{ enabled: boolean; videos: CourseRedgeVideo[] }>(
+      'videos/courses/' + courseId + '/redge/status',
+    ),
+    refetchInterval: (query) => query.state.data?.videos.some(({ status }) =>
+      status === 'QUEUED' || status === 'PROCESSING') ? 8000 : false,
+  });
+}
+
+export function CourseRedgeProcessing({ courseId, sections, statuses }: {
+  courseId: string;
+  sections: SectionRow[];
+  statuses: ReturnType<typeof useCourseRedgeStatuses>;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [retryId, setRetryId] = useState<string | null>(null);
   const path = 'videos/courses/' + courseId + '/redge';
-  const statuses = useQuery({
-    queryKey: ['course-redge-processing', courseId],
-    enabled: expanded,
-    queryFn: () => api.get<{ enabled: boolean; videos: WebStatus[] }>(path + '/status'),
-    refetchInterval: (query) => expanded && query.state.data?.videos.some(({ status }) =>
-      status === 'QUEUED' || status === 'PROCESSING') ? 8000 : false,
-  });
   const processVideos = useMutation({
     mutationFn: (body: { videoIds: string[]; retryFailed?: boolean }) =>
-      api.post<{ results: WebStatus[] }>(path + '/process', body),
+      api.post<{ results: CourseRedgeVideo[] }>(path + '/process', body),
     onSuccess: () => {
       setConfirming(false);
       setRetryId(null);

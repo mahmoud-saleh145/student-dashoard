@@ -24,7 +24,7 @@ import {
 } from '@/features/courses/hooks';
 import { useTeacherCapabilities } from '@/features/settings/hooks';
 import { LessonVideoPanel } from '@/features/videos/lesson-video-panel';
-import { CourseRedgeProcessing } from '@/features/videos/course-redge-processing';
+import { CourseRedgeProcessing, useCourseRedgeStatuses } from '@/features/videos/course-redge-processing';
 import { fieldErrors } from '@/lib/errors';
 import { formatDuration } from '@/lib/format';
 import { useSession } from '@/lib/session-context';
@@ -58,6 +58,8 @@ export function CourseContentTab({ courseId }: { courseId: string }) {
   const capabilities = useTeacherCapabilities();
 
   const sections = useCourseSections(courseId);
+  const redgeStatuses = useCourseRedgeStatuses(courseId, isAdmin);
+  const redgeByVideo = new Map(redgeStatuses.data?.videos.map(({ videoId, status }) => [videoId, status]));
   const createSection = useCreateSection(courseId);
   const deleteSection = useDeleteSection(courseId);
   const updateSection = useUpdateSection(courseId);
@@ -251,7 +253,9 @@ export function CourseContentTab({ courseId }: { courseId: string }) {
         </Button>
       </div>
 
-      {isAdmin && <CourseRedgeProcessing key={courseId} courseId={courseId} sections={rows} />}
+      {isAdmin && (
+        <CourseRedgeProcessing key={courseId} courseId={courseId} sections={rows} statuses={redgeStatuses} />
+      )}
 
       {rows.length === 0 ? (
         <Card>
@@ -270,6 +274,7 @@ export function CourseContentTab({ courseId }: { courseId: string }) {
           <SectionCard
             key={section.id}
             section={section}
+            redgeByVideo={redgeByVideo}
             canDelete={canDelete}
             busy={setLessonStatus.isPending || updateSection.isPending}
             onAddLesson={() => setAddingLessonTo(section)}
@@ -400,6 +405,7 @@ export function CourseContentTab({ courseId }: { courseId: string }) {
 
 function SectionCard({
   section,
+  redgeByVideo,
   canDelete,
   busy,
   onAddLesson,
@@ -416,6 +422,7 @@ function SectionCard({
   onRenameLesson,
 }: {
   section: SectionRow;
+  redgeByVideo: ReadonlyMap<string, string>;
   canDelete: boolean;
   busy: boolean;
   onAddLesson: () => void;
@@ -574,6 +581,7 @@ function SectionCard({
                         <VideoPipelineBadges
                           status={lesson.video.status}
                           mobileStatus={lesson.video.mobileStatus}
+                          redgeStatus={redgeByVideo.get(lesson.video.id)}
                         />
                       ) : null}
                       {lesson.status !== 'PUBLISHED' ? (

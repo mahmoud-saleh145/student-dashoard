@@ -151,14 +151,7 @@ export function VideoStatusBadge({ status }: { status: VideoStatus }) {
 }
 
 /**
- * WEB AND MOBILE, SIDE BY SIDE
- *
- * A lecture video is one file and two unrelated processing pipelines:
- *   Web     the Gumlet (DRM) pipeline, `video.status`;
- *   Mobile  the self-hosted HLS pipeline for the apps, `video.mobileStatus`.
- * Each badge reads only its own field. A web failure never makes the mobile
- * badge red, a ready mobile version never makes the web badge green, and an
- * unreported mobile status is shown as "unknown" rather than guessed.
+ * Independent Gumlet, Redge and Mobile HLS pipeline states.
  */
 export interface PipelineBadgeView {
   label: string;
@@ -201,7 +194,7 @@ export function WebStatusBadge({ status }: { status: VideoStatus }) {
   return (
     <span data-testid="video-web-status" data-status={status} data-tone={view.tone}>
       <Badge tone={view.tone}>
-        <span>Web: {view.label}</span>
+        <span>Gumlet: {view.label}</span>
       </Badge>
     </span>
   );
@@ -218,17 +211,33 @@ export function MobileStatusBadge({ status }: { status: MobileVideoStatus | null
   );
 }
 
-/** "Web: … | Mobile: …" for one video. Wraps as a unit on narrow screens. */
+const REDGE_VIEW: Readonly<Record<string, PipelineBadgeView | undefined>> = {
+  QUEUED: WEB_VIEW.QUEUED,
+  PROCESSING: WEB_VIEW.PROCESSING,
+  READY: WEB_VIEW.READY,
+  FAILED: WEB_VIEW.FAILED,
+  MISSING_SOURCE: { label: 'Original unavailable', tone: 'warning' },
+};
+
+/** Pipeline badges for one video, grouped on narrow screens. */
 export function VideoPipelineBadges({
   status,
   mobileStatus,
+  redgeStatus,
 }: {
   status: VideoStatus;
   mobileStatus: MobileVideoStatus | null | undefined;
+  redgeStatus?: string;
 }) {
+  const redge = redgeStatus ? REDGE_VIEW[redgeStatus] : undefined;
   return (
     <span className="inline-flex flex-wrap items-center gap-1" data-testid="video-pipeline-badges">
       <WebStatusBadge status={status} />
+      {redge ? (
+        <span data-testid="video-redge-status" data-status={redgeStatus}>
+          <Badge tone={redge.tone}>Redge: {redge.label}</Badge>
+        </span>
+      ) : null}
       <MobileStatusBadge status={mobileStatus} />
     </span>
   );

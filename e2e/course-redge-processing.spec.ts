@@ -95,3 +95,18 @@ test('select up to ten eligible lectures and exclude unknown and READY assets', 
   await page.getByRole('button', { name: 'Process videos', exact: true }).click();
   await expect.poll(() => submitted).toEqual(ids.slice(1, 11));
 });
+
+test('a recovered video shows Redge Ready alongside its Gumlet failure', async ({ page, signIn }) => {
+  await resetStub(page);
+  await signIn('admin');
+  await page.request.get('http://127.0.0.1:' + (process.env.STUB_API_PORT ?? 4599) +
+    '/__test__/lesson-video?lesson=les-1&status=FAILED&mobile=READY');
+  await page.route('**/api/proxy/videos/courses/course-1/redge/status', (route) =>
+    route.fulfill({ json: { success: true, data: { enabled: true, videos: [{ videoId: 'vid-1', status: 'READY' }] } } }),
+  );
+  await page.goto('/courses/course-1?tab=content');
+  const badges = page.getByTestId('video-pipeline-badges').first();
+  await expect(badges.getByTestId('video-web-status')).toHaveText('Gumlet: Failed');
+  await expect(badges.getByTestId('video-redge-status')).toHaveText('Redge: Ready');
+  await expect(badges.getByTestId('video-mobile-status')).toHaveText('Mobile: Ready');
+});
