@@ -4,7 +4,7 @@ import { expect, resetStub, test } from './fixtures';
 
 /**
  * The curriculum shows two independent badges per lecture video:
- *   Web     the Gumlet pipeline (`video.status`)
+ *   Gumlet  the legacy DRM pipeline (`video.status`)
  *   Mobile  the self-hosted HLS pipeline for the apps (`video.mobileStatus`)
  * Neither is ever derived from the other.
  */
@@ -40,12 +40,12 @@ const CASES: Array<{
   webTone: string;
   mobileTone: string;
 }> = [
-  { name: 'Web FAILED / Mobile READY', web: 'FAILED', mobile: 'READY', webText: 'Web: Failed', mobileText: 'Mobile: Ready', webTone: 'danger', mobileTone: 'success' },
-  { name: 'Web FAILED / Mobile PROCESSING', web: 'FAILED', mobile: 'PROCESSING', webText: 'Web: Failed', mobileText: 'Mobile: Processing', webTone: 'danger', mobileTone: 'info' },
-  { name: 'Web READY / Mobile QUEUED', web: 'READY', mobile: 'QUEUED', webText: 'Web: Ready', mobileText: 'Mobile: Queued', webTone: 'success', mobileTone: 'warning' },
-  { name: 'Web READY / Mobile READY', web: 'READY', mobile: 'READY', webText: 'Web: Ready', mobileText: 'Mobile: Ready', webTone: 'success', mobileTone: 'success' },
-  { name: 'Web FAILED / Mobile NOT PROCESSED', web: 'FAILED', mobile: 'NONE', webText: 'Web: Failed', mobileText: 'Mobile: Not processed', webTone: 'danger', mobileTone: 'neutral' },
-  { name: 'Web READY / Mobile FAILED', web: 'READY', mobile: 'FAILED', webText: 'Web: Ready', mobileText: 'Mobile: Failed', webTone: 'success', mobileTone: 'danger' },
+  { name: 'Web FAILED / Mobile READY', web: 'FAILED', mobile: 'READY', webText: 'Gumlet: Failed', mobileText: 'Mobile: Ready', webTone: 'danger', mobileTone: 'success' },
+  { name: 'Web FAILED / Mobile PROCESSING', web: 'FAILED', mobile: 'PROCESSING', webText: 'Gumlet: Failed', mobileText: 'Mobile: Processing', webTone: 'danger', mobileTone: 'info' },
+  { name: 'Web READY / Mobile QUEUED', web: 'READY', mobile: 'QUEUED', webText: 'Gumlet: Ready', mobileText: 'Mobile: Queued', webTone: 'success', mobileTone: 'warning' },
+  { name: 'Web READY / Mobile READY', web: 'READY', mobile: 'READY', webText: 'Gumlet: Ready', mobileText: 'Mobile: Ready', webTone: 'success', mobileTone: 'success' },
+  { name: 'Web FAILED / Mobile NOT PROCESSED', web: 'FAILED', mobile: 'NONE', webText: 'Gumlet: Failed', mobileText: 'Mobile: Not processed', webTone: 'danger', mobileTone: 'neutral' },
+  { name: 'Web READY / Mobile FAILED', web: 'READY', mobile: 'FAILED', webText: 'Gumlet: Ready', mobileText: 'Mobile: Failed', webTone: 'success', mobileTone: 'danger' },
 ];
 
 test.describe('web and mobile status badges in the curriculum', () => {
@@ -65,7 +65,7 @@ test.describe('web and mobile status badges in the curriculum', () => {
     await signIn('admin');
     await setVideo(page, 'READY', 'absent');
     const { web, mobile } = await badgesOf(page);
-    await expect(web).toHaveText('Web: Ready');
+    await expect(web).toHaveText('Gumlet: Ready');
     await expect(mobile).toHaveText('Mobile: Unknown');
     await expect(mobile).toHaveAttribute('data-tone', 'neutral');
   });
@@ -93,7 +93,7 @@ test.describe('web and mobile status badges in the curriculum', () => {
     await setVideo(page, 'FAILED', 'READY');
     const second = await badgesOf(page);
     await expect(second.mobile).toHaveText('Mobile: Ready');
-    await expect(second.web).toHaveText('Web: Failed');
+    await expect(second.web).toHaveText('Gumlet: Failed');
   });
 
   test('a mobile failure changes only the Mobile badge', async ({ page, signIn }) => {
@@ -102,7 +102,7 @@ test.describe('web and mobile status badges in the curriculum', () => {
     await badgesOf(page);
     await setVideo(page, 'READY', 'FAILED');
     const after = await badgesOf(page);
-    await expect(after.web).toHaveText('Web: Ready');
+    await expect(after.web).toHaveText('Gumlet: Ready');
     await expect(after.mobile).toHaveText('Mobile: Failed');
   });
 
