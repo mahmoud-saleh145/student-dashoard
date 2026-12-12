@@ -78,33 +78,77 @@ test.describe('library upload', () => {
     await expect(dialog.getByRole('button', { name: 'Add document' })).toBeDisabled();
   });
 
-  test('creates the document with the key the server issued', async ({ page, signIn }) => {
+  for (const enabled of [false, true]) {
+    test(`creates a document with branded watermark ${enabled ? 'on' : 'off'}`, async ({ page, signIn }) => {
+      await signIn('admin');
+      const dialog = await openAddDocument(page);
+
+      await fillTitle(dialog, 'Paper 3');
+      await dialog.getByLabel('Price').fill('75');
+      await dialog.locator('input[type="file"]').setInputFiles(PDF);
+      await expect(dialog.getByText('Uploaded')).toBeVisible();
+      const watermark = dialog.getByRole('switch', { name: 'Show Student Center Watermark' });
+      await expect(watermark).toHaveAttribute('aria-checked', 'false');
+      if (enabled) await watermark.press('Space');
+
+      await Promise.all([
+        page.waitForResponse(
+          (r) =>
+            r.url().includes('/api/proxy/admin/library/materials/') &&
+            r.request().method() === 'POST',
+        ),
+        dialog.getByRole('button', { name: 'Add document' }).click(),
+      ]);
+
+      // Asserted on the request, not on the screen: the claim is that the
+      // dashboard sent the server's key, and a rendered string cannot show that.
+      const sent = await (
+        await page.request.get(`${STUB_API}/api/v1/__test__/last-library-part`)
+      ).json();
+
+      expect(sent.data.objectKey).toBe('library/stub-object.pdf');
+      expect(sent.data.title).toBe('Paper 3');
+      expect(sent.data.price).toBe(75);
+      expect(sent.data.showBrandWatermark).toBe(enabled);
+    });
+  }
+
+  test('edits and rereads the saved watermark setting without uploading the PDF again', async ({ page, signIn }) => {
     await signIn('admin');
-    const dialog = await openAddDocument(page);
+    let saved = true;
+    await page.route('**/api/proxy/admin/library/**', async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/parts/lpart-1') && route.request().method() === 'PATCH') {
+        const body = route.request().postDataJSON();
+        expect(body).not.toHaveProperty('objectKey');
+        expect(body.showBrandWatermark).toBe(!saved);
+        saved = body.showBrandWatermark;
+      } else if (!path.endsWith('/materials/mat-1') || route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
 
-    await fillTitle(dialog, 'Paper 3');
-    await dialog.getByLabel('Price').fill('75');
-    await dialog.locator('input[type="file"]').setInputFiles(PDF);
-    await expect(dialog.getByText('Uploaded')).toBeVisible();
+      const response = await route.fetch();
+      const json = await response.json();
+      const part = json.data.parts.find(({ id }: { id: string }) => id === 'lpart-1');
+      part.showBrandWatermark = saved;
+      await route.fulfill({ response, json });
+    });
 
-    await Promise.all([
-      page.waitForResponse(
-        (r) =>
-          r.url().includes('/api/proxy/admin/library/materials/') &&
-          r.request().method() === 'POST',
-      ),
-      dialog.getByRole('button', { name: 'Add document' }).click(),
-    ]);
-
-    // Asserted on the request, not on the screen: the claim is that the
-    // dashboard sent the server's key, and a rendered string cannot show that.
-    const sent = await (
-      await page.request.get(`${STUB_API}/api/v1/__test__/last-library-part`)
-    ).json();
-
-    expect(sent.data.objectKey).toBe('library/stub-object.pdf');
-    expect(sent.data.title).toBe('Paper 3');
-    expect(sent.data.price).toBe(75);
+    await page.goto('/library/mat-1');
+    const edit = page.getByRole('button', { name: 'Edit', exact: true }).first();
+    const dialog = page.getByRole('dialog', { name: 'Edit document' });
+    const watermark = dialog.getByRole('switch', { name: 'Show Student Center Watermark' });
+    for (const enabled of [true, false]) {
+      await edit.click();
+      await expect(watermark).toHaveAttribute('aria-checked', String(enabled));
+      await watermark.click();
+      await dialog.getByRole('button', { name: 'Save changes' }).click();
+      await expect(dialog).toBeHidden();
+      await page.reload();
+    }
+    await edit.click();
+    await expect(watermark).toHaveAttribute('aria-checked', 'true');
   });
 
   test('reports a failed upload and does not pretend it worked', async ({ page, signIn }) => {

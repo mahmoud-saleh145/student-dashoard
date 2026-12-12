@@ -526,6 +526,7 @@ export function LibraryPartDialog({
   const [price, setPrice] = useState('');
   const [pageCount, setPageCount] = useState('');
   const [isPreview, setIsPreview] = useState(false);
+  const [showBrandWatermark, setShowBrandWatermark] = useState(false);
 
   // The object key comes from the upload, never from a person typing one.
   const upload = useLibraryUpload();
@@ -547,6 +548,7 @@ export function LibraryPartDialog({
     setPrice(part?.price != null ? String(part.price) : '');
     setPageCount(part?.pageCount != null ? String(part.pageCount) : '');
     setIsPreview(part?.isPreview ?? false);
+    setShowBrandWatermark(part ? (part.showBrandWatermark ?? true) : false);
     upload.reset();
     thumbnail.reset();
     setClearThumbnail(false);
@@ -572,6 +574,7 @@ export function LibraryPartDialog({
           description: description || undefined,
           price: price !== '' ? priceValue : undefined,
           isPreview,
+          ...(showBrandWatermark !== (part.showBrandWatermark ?? true) ? { showBrandWatermark } : {}),
           // Absent when no new file was chosen, which is what keeps the
           // current file attached on an edit that only changes the price.
           objectKey: upload.objectKey ?? undefined,
@@ -596,6 +599,7 @@ export function LibraryPartDialog({
           sizeBytes: upload.sizeBytes ?? undefined,
           pageCount: pageCount !== '' ? Number(pageCount) : undefined,
           isPreview,
+          showBrandWatermark,
         });
       }
 
@@ -723,6 +727,18 @@ export function LibraryPartDialog({
             label="Free preview"
             description="Readable without buying anything. The documented way in without paying."
           />
+        </div>
+
+        <div className="rounded-lg border border-border px-4 py-1">
+          <Switch
+            checked={showBrandWatermark}
+            onChange={setShowBrandWatermark}
+            label="Show Student Center Watermark"
+            disabled={pending}
+          />
+          {errors.showBrandWatermark ? (
+            <p role="alert" className="pb-2 text-xs text-danger">{errors.showBrandWatermark.join(' ')}</p>
+          ) : null}
         </div>
 
         <DocumentUploadField
