@@ -543,6 +543,7 @@ export interface LibraryPartRow {
   pageCount: number | null;
   /** Free to read without a purchase. A zero price is a mistake, not free. */
   isPreview: boolean;
+  showBrandWatermark?: boolean;
   /** The object key itself is never sent to a client — only whether one exists. */
   hasDocument: boolean;
   /** The part's OWN thumbnail, or null when it inherits. */
@@ -656,6 +657,7 @@ export interface CreateLibraryPartInput {
   sizeBytes?: number;
   pageCount?: number;
   isPreview?: boolean;
+  showBrandWatermark?: boolean;
   sortOrder?: number;
 }
 
@@ -667,6 +669,7 @@ export interface UpdateLibraryPartInput {
   status?: ContentStatus;
   isActive?: boolean;
   isPreview?: boolean;
+  showBrandWatermark?: boolean;
   objectKey?: string;
   mimeType?: string;
   pageCount?: number;
