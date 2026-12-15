@@ -11,7 +11,6 @@ import { useToast } from '@/components/ui/toast';
 import {
   isMobileInFlight,
   isTerminalGumletFailure,
-  useAdoptForGumlet,
   useCompleteVideoUpload,
   useDeleteVideo,
   useGumletAssetState,
@@ -25,6 +24,7 @@ import {
   PipelineSummary,
   type LocalUploadPhase,
 } from '@/features/videos/pipeline-status';
+import { RedgePanel } from '@/features/videos/redge-panel';
 import { useTeacherCapabilities } from '@/features/settings/hooks';
 import { useVideoUpload, VIDEO_UPLOAD_MAX_LABEL, VIDEO_UPLOAD_TYPES } from '@/features/videos/upload';
 import { messageFor } from '@/lib/errors';
@@ -105,7 +105,6 @@ export function LessonVideoPanel({
   const retryMobile = useRetryMobileProcessing(courseId);
   const { isAdmin } = useSession();
   const removeVideo = useDeleteVideo(courseId);
-  const adoptGumlet = useAdoptForGumlet(courseId);
   const syncGumlet = useSyncGumletAsset(courseId);
   const confirmUpload = useCompleteVideoUpload(courseId);
 
@@ -214,13 +213,11 @@ export function LessonVideoPanel({
     try {
       await retry.mutateAsync(videoId);
       toast.success(
-        onGumlet ? 'Gumlet processing restarted' : 'Processing restarted',
-        onGumlet
-          ? 'The stored file was sent to Gumlet again. The mobile version is not affected.'
-          : 'The stored file is being transcoded again.',
+        'Processing restarted',
+        'The stored file is being transcoded again.',
       );
     } catch (error) {
-      toast.error(error, onGumlet ? 'Gumlet processing could not be restarted' : 'Processing could not be restarted');
+      toast.error(error, 'Processing could not be restarted');
     }
   }
 
@@ -244,19 +241,6 @@ export function LessonVideoPanel({
       }
     } catch (error) {
       toast.error(error, 'Mobile processing could not be started');
-    }
-  }
-
-  async function runAdopt() {
-    if (!videoId) return;
-    try {
-      await adoptGumlet.mutateAsync(videoId);
-      toast.success(
-        'Sent to Gumlet',
-        'The stored file is being packaged and encrypted. Sync to check on it.',
-      );
-    } catch (error) {
-      toast.error(error, 'This video could not be sent to Gumlet');
     }
   }
 
@@ -565,15 +549,18 @@ export function LessonVideoPanel({
             <p className="mt-0.5 text-xs text-danger">{detail.processingError}</p>
           ) : null}
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              loading={retry.isPending}
-              onClick={() => void runRetry()}
-            >
-              {onGumlet ? 'Retry Gumlet' : 'Try processing again'}
-            </Button>
+            {/* Gumlet takes no new work, and Redge has its own action below. */}
+            {detail && !detail.drmProvider ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={retry.isPending}
+                onClick={() => void runRetry()}
+              >
+                Try processing again
+              </Button>
+            ) : null}
             <Button type="button" variant="ghost" size="sm" onClick={pick}>
               Upload a different file
             </Button>
@@ -670,7 +657,11 @@ export function LessonVideoPanel({
           Reuses the same ownership gate as every other video write, so this is
           safe to render for any staff member who can see the panel - the
           server refuses anything outside their scope. */}
-      {videoId && detail ? (
+      {videoId && detail && isAdmin && courseId && !upload.isBusy ? (
+        <RedgePanel courseId={courseId} videoId={videoId} videoStatus={currentStatus} />
+      ) : null}
+
+      {videoId && detail && detail.drmProvider !== 'redge' ? (
         <GumletPanel
           videoId={videoId}
           drmProvider={detail.drmProvider}
@@ -687,11 +678,8 @@ export function LessonVideoPanel({
           videoStatus={
             (gumletState.data?.videoStatus as VideoStatus | undefined) ?? currentStatus
           }
-          canAdopt={currentStatus === 'READY' || currentStatus === 'FAILED'}
           checking={gumletState.isFetching}
-          onAdopt={() => void runAdopt()}
           onSync={() => void runSync()}
-          adopting={adoptGumlet.isPending}
           syncing={syncGumlet.isPending}
         />
       ) : null}
@@ -718,7 +706,7 @@ export function LessonVideoPanel({
  * Gumlet provisioning controls for one video.
  *
  * Deliberately narrow: it shows which pipeline the video is on, whether Gumlet
- * is done, and two actions the backend already authorises. It does not expose
+ * is done, and a status check. Nothing here sends Gumlet new work. It does not expose
  * the asset's playback URL, and never renders anything that would let a
  * signed URL or a credential be copied out of the dashboard.
  */
@@ -729,11 +717,8 @@ function GumletPanel({
   gumletStatus,
   gumletError,
   videoStatus,
-  canAdopt,
   checking,
-  onAdopt,
   onSync,
-  adopting,
   syncing,
 }: {
   videoId: string;
@@ -743,20 +728,16 @@ function GumletPanel({
   gumletStatus: string | null;
   gumletError: string | null;
   videoStatus: VideoStatus | null;
-  canAdopt: boolean;
   /** True while the auto-refresh poll is in flight. */
   checking: boolean;
-  onAdopt: () => void;
   onSync: () => void;
-  adopting: boolean;
   syncing: boolean;
 }) {
   if (!drmProvider) {
     return (
       <p className="text-xs text-muted">
         <Badge tone="neutral">Delivered by this platform</Badge> Using R2 storage with
-        encrypted HLS. You can move it to Gumlet for DRM-protected playback — the stored file is
-        sent as-is and nothing on the existing course is removed.
+        encrypted HLS.
       </p>
     );
   }
@@ -810,11 +791,6 @@ function GumletPanel({
         {!drmAssetReady(gumletStatus, videoStatus) ? (
           <Button type="button" variant="secondary" size="sm" loading={syncing || checking} onClick={onSync}>
             Check Gumlet status
-          </Button>
-        ) : null}
-        {canAdopt && gumletStatus === null ? (
-          <Button type="button" variant="ghost" size="sm" loading={adopting} onClick={onAdopt}>
-            Move to Gumlet DRM
           </Button>
         ) : null}
       </div>
