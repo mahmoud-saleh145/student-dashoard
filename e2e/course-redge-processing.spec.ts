@@ -110,3 +110,43 @@ test('a recovered video shows Redge Ready alongside its Gumlet failure', async (
   await expect(badges.getByTestId('video-redge-status')).toHaveText('Redge: Ready');
   await expect(badges.getByTestId('video-mobile-status')).toHaveText('Mobile: Ready');
 });
+
+for (const [status, body] of [
+  ['READY', null],
+  ['PROCESSING', null],
+  ['FAILED', { videoIds: ['vid-1'], retryFailed: true }],
+] as const) {
+  test(`lecture panel offers Redge only when useful: ${status}`, async ({ page, signIn }) => {
+    await resetStub(page);
+    await signIn('admin');
+    const submitted: unknown[] = [];
+    await page.route('**/api/proxy/videos/courses/course-1/redge/**', async (route) => {
+      if (route.request().method() === 'POST') {
+        submitted.push(route.request().postDataJSON());
+        return route.fulfill({ json: { success: true, data: { results: [{ videoId: 'vid-1', status: 'QUEUED' }] } } });
+      }
+      return route.fulfill({ json: { success: true, data: { enabled: true, videos: [{ videoId: 'vid-1', status }] } } });
+    });
+    await page.goto('/courses/course-1?tab=content');
+    await page.getByRole('listitem').filter({ hasText: 'Skeletal system' }).first()
+      .getByRole('button', { name: /video/i }).click();
+    const panel = page.getByRole('dialog').getByTestId('redge-panel');
+    await expect(panel).toContainText({ READY: 'Ready', PROCESSING: 'Processing', FAILED: 'Failed' }[status]);
+    const button = panel.getByRole('button', { name: 'Process with Redge' });
+    await expect(button).toHaveCount(body ? 1 : 0);
+    if (body) {
+      await button.click();
+      await expect.poll(() => submitted).toEqual([body]);
+    }
+  });
+}
+
+test('teachers do not see the lecture Redge action', async ({ page, signIn }) => {
+  await resetStub(page);
+  await signIn('teacher');
+  await page.goto('/courses/course-1?tab=content');
+  await page.getByRole('listitem').filter({ hasText: 'Skeletal system' }).first()
+    .getByRole('button', { name: /video/i }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByTestId('redge-panel')).toHaveCount(0);
+});

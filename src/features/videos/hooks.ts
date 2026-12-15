@@ -149,7 +149,7 @@ export interface VideoStatusDetail {
    * and delivered as DASH. Present on every status response so the panel can
    * show which pipeline a video is on without a second request.
    */
-  drmProvider: 'gumlet' | null;
+  drmProvider: 'gumlet' | 'redge' | null;
   gumletAssetId: string | null;
   gumletStatus: string | null;
   gumletError: string | null;
@@ -277,28 +277,14 @@ export function useRetryMobileProcessing(courseId?: string) {
 /**
  * Gumlet-backed delivery.
  *
- * The R2/HLS path needs none of this. These three hooks talk to the staff
+ * The R2/HLS path needs none of this. These hooks talk to the staff
  * endpoints on `videos`, and every one of them is gated server-side on
  * `@StaffOnly()` plus the same course-ownership check the other video writes
- * use, so a teacher cannot adopt or inspect a course outside their scope.
+ * use, so a teacher cannot inspect a course outside their scope.
  *
  * `sync` returns the mirrored Gumlet state, which is what the panel shows
  * while a Gumlet asset is still processing.
  */
-export function useAdoptForGumlet(courseId?: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (videoId: string) =>
-      api.post<{ assetId: string; status: string }>(`videos/${videoId}/gumlet/adopt`),
-    onSuccess: async (_r, videoId) => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.videos.status(videoId) });
-      if (courseId) {
-        await queryClient.invalidateQueries({ queryKey: queryKeys.courses.all });
-      }
-    },
-  });
-}
-
 export function useSyncGumletAsset(courseId?: string) {
   const queryClient = useQueryClient();
   return useMutation({

@@ -178,26 +178,6 @@ test.describe('lecture video', () => {
     ).toBeVisible();
   });
 
-  test('retrying failed processing recovers without a second upload', async ({
-    page,
-    signIn,
-  }) => {
-    await signIn('admin');
-    await page.request.get(`${STUB_API}/__test__/fail-processing`);
-
-    const dialog = await openVideoDialog(page);
-    await dialog.locator('input[type="file"]').setInputFiles(VIDEO);
-    await expect(dialog.getByText('Processing failed')).toBeVisible({ timeout: 20_000 });
-
-    // The stub delivers through Gumlet, so the retry is named for the
-    // pipeline it retries: there is a separate one for Mobile HLS.
-    await dialog.getByRole('button', { name: 'Retry Gumlet' }).click();
-
-    // No file input is touched here: the retry is asserted to reach READY on
-    // the stored source alone.
-    await expect(dialog.getByText('Ready to stream.')).toBeVisible({ timeout: 20_000 });
-  });
-
   test('a new lecture leads straight into its video', async ({ page, signIn }) => {
     // A video cannot be uploaded before the lecture exists, so the dialog
     // creates the lecture and then shows the panel for it.

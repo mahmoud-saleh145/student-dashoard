@@ -10,7 +10,7 @@ import { api } from '@/lib/api-client';
 import type { SectionRow } from '@/types/domain';
 
 const batchLimit = 10;
-const labels: Record<string, string> = {
+export const redgeStatusLabels: Record<string, string> = {
   NOT_PROCESSED: 'Not processed',
   QUEUED: 'Queued',
   PROCESSING: 'Processing',
@@ -96,7 +96,7 @@ export function CourseRedgeProcessing({ courseId, sections, statuses }: {
                           disabled={!selectable.includes(video.videoId) || (selection.length >= batchLimit && !selection.includes(video.videoId))}
                           onChange={(event) => setSelected(event.currentTarget.checked ? [...selection, video.videoId] : selection.filter((id) => id !== video.videoId))} />
                         <span>{titles.get(video.videoId)}</span>
-                        <span className="text-muted">{labels[video.status] ?? video.status}</span>
+                        <span className="text-muted">{redgeStatusLabels[video.status] ?? video.status}</span>
                         {video.updatedAt && <time className="text-muted" dateTime={video.updatedAt}>{new Date(video.updatedAt).toLocaleString()}</time>}
                       </label>
                       {video.status === 'FAILED' && (
@@ -114,7 +114,7 @@ export function CourseRedgeProcessing({ courseId, sections, statuses }: {
             {processVideos.data && (
               <ul role="status" className="text-sm text-muted">
                 {processVideos.data.results.map((video) => (
-                  <li key={video.videoId}>{titles.get(video.videoId)} — {labels[video.status] ?? video.status}</li>
+                  <li key={video.videoId}>{titles.get(video.videoId)} — {redgeStatusLabels[video.status] ?? video.status}</li>
                 ))}
               </ul>
             )}

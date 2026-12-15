@@ -128,13 +128,27 @@ test.describe('one upload, two independent pipelines', () => {
     ).toBeVisible();
   });
 
-  test('Retry Gumlet calls only the Gumlet endpoint and leaves a ready mobile version alone', async ({
+  test('Process with Redge queues only this video, and nothing is sent to Gumlet again', async ({
     page,
     signIn,
   }) => {
     test.setTimeout(120_000);
     await signIn('admin');
     await arm(page, 'gumlet-rejects');
+    let videoId = '';
+    const submitted: unknown[] = [];
+    page.on('request', (request) => {
+      const match = /\/videos\/([^/]+)\/complete$/.exec(new URL(request.url()).pathname);
+      if (match) videoId = match[1];
+    });
+    await page.route('**/api/proxy/videos/courses/course-1/redge/**', async (route) => {
+      if (route.request().method() === 'POST') {
+        submitted.push(route.request().postDataJSON());
+        return route.fulfill({ json: { success: true, data: { results: [{ videoId, status: 'QUEUED' }] } } });
+      }
+      return route.fulfill({ json: { success: true, data: { enabled: true, videos: videoId
+        ? [{ videoId, status: submitted.length ? 'QUEUED' : 'NOT_PROCESSED' }] : [] } } });
+    });
 
     const dialog = await openVideoDialog(page);
     await dialog.locator('input[type="file"]').setInputFiles(VIDEO);
@@ -143,12 +157,15 @@ test.describe('one upload, two independent pipelines', () => {
     await expect(c.gumlet).toContainText('Failed', { timeout: 20_000 });
     await expect(c.mobile).toContainText('Ready', MOBILE_SETTLE);
 
-    await dialog.getByRole('button', { name: 'Retry Gumlet' }).click();
+    await expect(dialog.getByRole('button', { name: /Retry Gumlet|Move to Gumlet/ })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Process with Redge' }).click();
 
-    await expect(c.gumlet).toContainText('Ready', { timeout: 20_000 });
-    // Never left Ready while Gumlet was being retried.
+    const panel = dialog.getByTestId('redge-panel');
+    await expect(panel).toContainText('Queued');
+    await expect(panel.getByRole('button')).toHaveCount(0);
+    expect(submitted).toEqual([{ videoIds: [videoId] }]);
     await expect(c.mobile).toContainText('Ready');
-    expect(await pipelineCalls(page)).toMatchObject({ gumletRetry: 1, mobileRetry: 0 });
+    expect(await pipelineCalls(page)).toMatchObject({ gumletRetry: 0, mobileRetry: 0 });
     expect(await storagePutCount(page)).toBe(1);
   });
 
